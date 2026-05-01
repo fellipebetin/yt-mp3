@@ -1,0 +1,11 @@
+# Cookies de autenticacao (nunca commitar!)
+cookies.txt
+
+# Maven
+target/
+
+# Docker
+.dockerignore
+
+# Arquivos DSStore do MacOs
+.DS_Store

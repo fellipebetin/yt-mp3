@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YT → MP3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0a0b;
+      --surface:   #111114;
+      --border:    #2e2d38;
+      --border-hi: #696977d8;
+      --text:      #c9c9d8;
+      --muted:     #565662;
+      --accent:    #ba0000;
+      --accent2:   #d15e00;
+      --green:     #00e5a0;
+      --yellow:    #ffc132;
+      --radius:    14px;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text);
+      font-family: var(--font-mono); font-size: 14px; line-height: 1.6; overflow-x: hidden; }
+
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0;
+    }
+
+    .wrapper { position: relative; z-index: 1; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; padding: 48px 20px 80px; }
+
+    header { text-align: center; margin-bottom: 52px; animation: fadeDown 0.6s ease both; }
+
+    .logo { font-family: var(--font-head); font-size: clamp(2.4rem, 6vw, 4rem);
+      font-weight: 800; letter-spacing: -0.03em; line-height: 1;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 60%, #ffb300 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .logo span { -webkit-text-fill-color: var(--muted); }
+
+    .tagline { margin-top: 10px; color: var(--muted); font-size: 13px;
+      letter-spacing: 0.12em; text-transform: uppercase; }
+
+    .card { width: 100%; max-width: 680px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; animation: fadeUp 0.7s ease both; }
+    .card-body { padding: 36px 36px 32px; }
+
+    .step-label { display: flex; align-items: center; gap: 10px;
+      font-family: var(--font-head); font-size: 11px; font-weight: 600;
+      letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+    .step-label .num { width: 22px; height: 22px; border-radius: 50%;
+      border: 1px solid var(--border-hi); display: grid; place-items: center;
+      font-size: 10px; color: var(--accent); }
+
+    .url-row { display: flex; gap: 10px; margin-bottom: 28px; }
+    .url-row input { flex: 1; background: var(--bg); border: 1px solid var(--border-hi);
+      border-radius: 10px; padding: 13px 16px; font-family: var(--font-mono);
+      font-size: 13px; color: var(--text); outline: none; transition: border-color 0.2s; }
+    .url-row input:focus { border-color: var(--accent); }
+    .url-row input::placeholder { color: var(--muted); }
+
+    .btn { padding: 13px 22px; border-radius: 10px; border: none; cursor: pointer;
+      font-family: var(--font-head); font-weight: 700; font-size: 13px;
+      letter-spacing: 0.04em; transition: opacity 0.2s, transform 0.15s; white-space: nowrap; }
+    .btn:hover:not(:disabled) { opacity: 0.88; transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary  { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+    .btn-success  { background: var(--green); color: #000; }
+    .btn-outline  { background: transparent; border: 1px solid var(--border-hi); color: var(--muted); }
+    .btn-sm       { padding: 8px 14px; font-size: 12px; }
+
+    .divider { border: none; border-top: 1px solid var(--border); margin: 0 0 28px; }
+
+    /* ── Preview vídeo único ── */
+    #preview-section { display: none; margin-bottom: 28px; animation: fadeUp 0.4s ease both; }
+    .preview-inner { display: flex; gap: 16px; background: var(--bg);
+      border: 1px solid var(--border-hi); border-radius: 10px; padding: 14px; align-items: center; }
+    .thumb-wrap { width: 88px; height: 60px; border-radius: 7px; overflow: hidden;
+      flex-shrink: 0; background: var(--border); }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; }
+    .preview-meta { flex: 1; min-width: 0; }
+    .preview-title { font-family: var(--font-head); font-size: 14px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      color: var(--text); margin-bottom: 4px; }
+    .preview-sub { font-size: 12px; color: var(--muted); }
+    .badge { display: inline-flex; align-items: center; gap: 5px;
+      background: color-mix(in srgb, var(--green) 12%, transparent);
+      color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 25%, transparent);
+      font-size: 11px; font-family: var(--font-mono); padding: 3px 9px; border-radius: 99px; }
+    .badge-yellow { background: color-mix(in srgb, var(--yellow) 12%, transparent);
+      color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 25%, transparent); }
+
+    /* ── Playlist section ── */
+    #playlist-section { display: none; margin-bottom: 28px; animation: fadeUp 0.4s ease both; }
+
+    .playlist-header { display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+    .playlist-title { font-family: var(--font-head); font-size: 15px; font-weight: 700; }
+    .playlist-controls { display: flex; gap: 8px; align-items: center; }
+
+    .track-list { max-height: 380px; overflow-y: auto; display: flex;
+      flex-direction: column; gap: 6px;
+      scrollbar-width: thin; scrollbar-color: var(--border-hi) transparent; }
+
+    .track-item { display: flex; align-items: center; gap: 12px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 12px; cursor: pointer;
+      transition: border-color 0.15s, background 0.15s; }
+    .track-item:hover { border-color: var(--border-hi); }
+    .track-item.selected { border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+      background: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+    .track-check { width: 18px; height: 18px; border-radius: 5px;
+      border: 1.5px solid var(--border-hi); background: transparent;
+      display: grid; place-items: center; flex-shrink: 0; transition: all 0.15s; }
+    .track-item.selected .track-check { background: var(--accent);
+      border-color: var(--accent); }
+    .track-check::after { content: '✓'; font-size: 11px; color: #fff;
+      opacity: 0; transition: opacity 0.15s; }
+    .track-item.selected .track-check::after { opacity: 1; }
+
+    .track-thumb { width: 52px; height: 36px; border-radius: 5px; object-fit: cover;
+      background: var(--border); flex-shrink: 0; }
+    .track-num { font-size: 11px; color: var(--muted); width: 20px;
+      text-align: right; flex-shrink: 0; }
+    .track-info { flex: 1; min-width: 0; }
+    .track-name { font-size: 13px; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; color: var(--text); }
+    .track-dur { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .selection-count { font-size: 12px; color: var(--muted); }
+
+    /* ── Save section ── */
+    #save-section { display: none; animation: fadeUp 0.4s ease both; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 11px; color: var(--muted);
+      letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 7px; }
+    .field input { width: 100%; background: var(--bg); border: 1px solid var(--border-hi);
+      border-radius: 10px; padding: 12px 14px; font-family: var(--font-mono);
+      font-size: 13px; color: var(--text); outline: none; transition: border-color 0.2s; }
+    .field input:focus { border-color: var(--accent); }
+    .field input::placeholder { color: var(--muted); }
+    .path-hint { margin-top: 6px; font-size: 11px; color: var(--muted); }
+
+    /* ── Progress ── */
+    #progress-section { display: none; margin-bottom: 24px; animation: fadeUp 0.3s ease both; }
+    .progress-track { height: 4px; background: var(--border-hi); border-radius: 99px;
+      overflow: hidden; margin-bottom: 10px; }
+    .progress-bar { height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 99px; transition: width 0.3s ease; }
+    .progress-label { font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; }
+
+    /* ── Resultado batch ── */
+    #result-section { display: none; animation: fadeUp 0.4s ease both; }
+    .result-box { border-radius: 10px; padding: 16px 18px; font-size: 13px; }
+    .result-box.ok  { background: color-mix(in srgb, var(--green) 8%, transparent);
+      border: 1px solid color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); }
+    .result-box.err { background: color-mix(in srgb, var(--accent) 8%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+    .result-box .path-out { margin-top: 8px; font-size: 11px; color: var(--muted); word-break: break-all; }
+
+    .batch-results { margin-top: 14px; display: flex; flex-direction: column; gap: 5px;
+      max-height: 260px; overflow-y: auto; }
+    .batch-item { display: flex; align-items: center; gap: 10px;
+      font-size: 12px; padding: 7px 10px; border-radius: 7px;
+      background: var(--bg); border: 1px solid var(--border); }
+    .batch-item .bi-icon { font-size: 14px; flex-shrink: 0; }
+    .batch-item .bi-title { flex: 1; color: var(--text); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; }
+    .batch-item .bi-status { font-size: 11px; flex-shrink: 0; }
+    .bi-ok     .bi-status { color: var(--green); }
+    .bi-skip   .bi-status { color: var(--yellow); }
+    .bi-err    .bi-status { color: var(--accent); }
+
+    .summary-row { display: flex; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+    .summary-chip { font-size: 12px; padding: 5px 12px; border-radius: 99px; font-family: var(--font-mono); }
+    .chip-ok   { background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--green); }
+    .chip-skip { background: color-mix(in srgb, var(--yellow) 12%, transparent); color: var(--yellow); }
+    .chip-err  { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+
+    footer { margin-top: 40px; text-align: center; font-size: 11px;
+      color: var(--muted); letter-spacing: 0.06em; animation: fadeUp 1s ease both; }
+    footer a { color: var(--muted); text-decoration: underline dotted; }
+
+    @keyframes fadeDown { from { opacity:0; transform:translateY(-18px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeUp   { from { opacity:0; transform:translateY(14px);  } to { opacity:1; transform:translateY(0); } }
+
+    .spin { display: inline-block; width: 14px; height: 14px;
+      border: 2px solid transparent; border-top-color: currentColor;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <header>
+    <div class="logo">YT<span>→</span>MP3</div>
+    <p class="tagline">YouTube · YouTube Music · Playlists</p>
+  </header>
+
+  <div class="card">
+    <div class="card-body">
+
+      <!-- Step 1: URL -->
+      <div class="step-label"><span class="num">1</span> Cole o link do YouTube ou YouTube Music</div>
+      <div class="url-row">
+        <input id="urlInput" type="url"
+               placeholder="https://youtube.com/watch?v=... ou music.youtube.com/playlist?list=..."
+               autocomplete="off" />
+        <button class="btn btn-primary" id="fetchBtn" onclick="fetchInfo()">Buscar</button>
+      </div>
+
+      <!-- Preview vídeo único -->
+      <div id="preview-section">
+        <div class="step-label"><span class="num">2</span> Vídeo encontrado</div>
+        <div class="preview-inner">
+          <div class="thumb-wrap"><img id="thumbImg" src="" alt="thumb" /></div>
+          <div class="preview-meta">
+            <div class="preview-title" id="videoTitle">—</div>
+            <div class="preview-sub" id="videoChannel">—</div>
+            <div style="margin-top:6px">
+              <span class="badge">🎵 <span id="videoDuration">—</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playlist section -->
+      <div id="playlist-section">
+        <div class="step-label"><span class="num">2</span> Selecione as faixas</div>
+        <div class="playlist-header">
+          <span class="playlist-title" id="playlistTitle">—</span>
+          <div class="playlist-controls">
+            <span class="selection-count" id="selectionCount">0 selecionadas</span>
+            <button class="btn btn-outline btn-sm" onclick="selectAll()">Todas</button>
+            <button class="btn btn-outline btn-sm" onclick="selectNone()">Nenhuma</button>
+          </div>
+        </div>
+        <div class="track-list" id="trackList"></div>
+      </div>
+
+      <!-- Save section -->
+      <div id="save-section">
+        <hr class="divider" />
+        <div class="step-label"><span class="num" id="saveStepNum">3</span> Configurar salvamento</div>
+        <div class="field" id="fileNameField">
+          <label>Nome do arquivo</label>
+          <input id="fileNameInput" type="text" placeholder="minha-musica" />
+        </div>
+        <div class="field">
+          <label>Caminho de saída</label>
+          <input id="outputPathInput" type="text" placeholder="/home/usuario/Musicas" />
+          <p class="path-hint">Deixe em branco para salvar em ~/Downloads</p>
+        </div>
+        <button class="btn btn-success" id="convertBtn" onclick="startConvert()" style="width:100%;margin-top:4px">
+          ⬇ Converter e Salvar MP3
+        </button>
+      </div>
+
+      <!-- Progress -->
+      <div id="progress-section">
+        <hr class="divider" />
+        <div class="progress-track">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-label">
+          <span id="progressLabel">Convertendo...</span>
+          <span id="progressPct">—</span>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div id="result-section">
+        <div id="singleResult"></div>
+        <div id="batchResult"></div>
+        <button class="btn btn-primary" onclick="resetAll()"
+                style="width:100%;margin-top:14px">↩ Converter outro</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = '';
+  let _isPlaylist = false;
+  let _tracks = [];          // todas as faixas da playlist
+  let _selected = new Set(); // índices selecionados
+
+  // ── Fetch ─────────────────────────────────────────────────────────
+  async function fetchInfo() {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) return;
+
+    setFetchLoading(true);
+    hideAll();
+
+    // Detecta playlist pelo parâmetro list= sem watch?v=
+    _isPlaylist = url.includes('list=') && !url.includes('watch?v=');
+
+    try {
+      if (_isPlaylist) {
+        await fetchPlaylist(url);
+      } else {
+        await fetchSingle(url);
+      }
+    } finally {
+      setFetchLoading(false);
+    }
+  }
+
+  async function fetchSingle(url) {
+    const res  = await fetch(`${API}/api/info?url=${encodeURIComponent(url)}`);
+    const data = await res.json();
+    if (!data.success) { showError(data.message); return; }
+
+    document.getElementById('videoTitle').textContent    = data.title    || '—';
+    document.getElementById('videoChannel').textContent  = data.channel  || '—';
+    document.getElementById('videoDuration').textContent = data.duration || '—';
+    document.getElementById('thumbImg').src              = data.thumbnail || '';
+
+    const safeName = (data.title || 'audio')
+      .replace(/[\\/:*?"<>|]/g, '_').replace(/\s+/g, '_').substring(0, 80);
+    document.getElementById('fileNameInput').value = safeName;
+
+    // Vídeo único mostra campo de nome
+    document.getElementById('fileNameField').style.display = 'block';
+    document.getElementById('saveStepNum').textContent = '3';
+
+    show('preview-section');
+    show('save-section');
+  }
+
+  async function fetchPlaylist(url) {
+    const res  = await fetch(`${API}/api/playlist?url=${encodeURIComponent(url)}`);
+    const data = await res.json();
+    if (!data.success) { showError(data.message); return; }
+
+    _tracks   = data.tracks || [];
+    _selected = new Set(_tracks.map((_, i) => i)); // todas selecionadas por padrão
+
+    document.getElementById('playlistTitle').textContent =
+      `${data.playlistTitle}  ·  ${data.totalTracks} faixas`;
+
+    renderTrackList();
+
+    // Playlist oculta campo de nome (gerado automaticamente por faixa)
+    document.getElementById('fileNameField').style.display = 'none';
+    document.getElementById('saveStepNum').textContent = '3';
+
+    show('playlist-section');
+    show('save-section');
+  }
+
+  // ── Track list ─────────────────────────────────────────────────────
+  function renderTrackList() {
+    const list = document.getElementById('trackList');
+    list.innerHTML = '';
+    _tracks.forEach((track, i) => {
+      const el = document.createElement('div');
+      el.className = 'track-item' + (_selected.has(i) ? ' selected' : '');
+      el.dataset.index = i;
+      el.innerHTML = `
+        <div class="track-check"></div>
+        <span class="track-num">${track.index}</span>
+        ${track.thumbnail
+          ? `<img class="track-thumb" src="${track.thumbnail}" alt="" onerror="this.style.display='none'">`
+          : ''}
+        <div class="track-info">
+          <div class="track-name">${track.title}</div>
+          <div class="track-dur">🎵 ${track.duration || '?'}</div>
+        </div>`;
+      el.addEventListener('click', () => toggleTrack(i, el));
+      list.appendChild(el);
+    });
+    updateCount();
+  }
+
+  function toggleTrack(i, el) {
+    if (_selected.has(i)) { _selected.delete(i); el.classList.remove('selected'); }
+    else                   { _selected.add(i);    el.classList.add('selected'); }
+    updateCount();
+  }
+
+  function selectAll()  { _selected = new Set(_tracks.map((_, i) => i)); renderTrackList(); }
+  function selectNone() { _selected.clear(); renderTrackList(); }
+
+  function updateCount() {
+    document.getElementById('selectionCount').textContent =
+      `${_selected.size} selecionada${_selected.size !== 1 ? 's' : ''}`;
+  }
+
+  // ── Convert ────────────────────────────────────────────────────────
+  async function startConvert() {
+    if (_isPlaylist) {
+      await convertBatch();
+    } else {
+      await convertSingle();
+    }
+  }
+
+  async function convertSingle() {
+    const url        = document.getElementById('urlInput').value.trim();
+    const fileName   = document.getElementById('fileNameInput').value.trim();
+    const outputPath = document.getElementById('outputPathInput').value.trim();
+
+    hide('save-section'); hide('result-section');
+    show('progress-section'); animateProgress();
+
+    const res  = await fetch(`${API}/api/convert`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, fileName, outputPath })
+    });
+    const data = await res.json();
+    stopProgress();
+
+    if (data.success) {
+      const size = data.fileSizeBytes
+        ? `  ·  ${(data.fileSizeBytes/1024/1024).toFixed(2)} MB` : '';
+      document.getElementById('singleResult').innerHTML = `
+        <div class="result-box ok">
+          <span>✓ ${data.message}</span>
+          <div class="path-out">${data.filePath}${size}</div>
+        </div>`;
+    } else {
+      show('save-section');
+      document.getElementById('singleResult').innerHTML = `
+        <div class="result-box err">✗ ${data.message}</div>`;
+    }
+    show('result-section');
+  }
+
+  async function convertBatch() {
+    if (_selected.size === 0) {
+      alert('Selecione ao menos uma faixa.');
+      return;
+    }
+
+    const outputPath = document.getElementById('outputPathInput').value.trim();
+    const selectedTracks = _tracks.filter((_, i) => _selected.has(i));
+
+    hide('save-section'); hide('playlist-section'); hide('result-section');
+    show('progress-section'); animateProgressBatch(selectedTracks.length);
+
+    const res  = await fetch(`${API}/api/convert/batch`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tracks: selectedTracks, outputPath })
+    });
+    const data = await res.json();
+    stopProgress();
+
+    // Summary chips
+    let batchHtml = `<div class="summary-row">
+      <span class="summary-chip chip-ok">✓ ${data.succeeded} convertida${data.succeeded!==1?'s':''}</span>
+      ${data.skipped > 0 ? `<span class="summary-chip chip-skip">⊘ ${data.skipped} ignorada${data.skipped!==1?'s':''}</span>` : ''}
+      ${data.failed  > 0 ? `<span class="summary-chip chip-err">✗ ${data.failed} falha${data.failed!==1?'s':''}</span>` : ''}
+    </div>`;
+
+    // Per-track results
+    batchHtml += '<div class="batch-results">';
+    (data.results || []).forEach(r => {
+      const cls  = r.status === 'ok' ? 'bi-ok' : r.status === 'skipped' ? 'bi-skip' : 'bi-err';
+      const icon = r.status === 'ok' ? '✓' : r.status === 'skipped' ? '⊘' : '✗';
+      const statusLabel = r.status === 'ok' ? 'OK' : r.status === 'skipped' ? 'Ignorado' : 'Erro';
+      batchHtml += `
+        <div class="batch-item ${cls}">
+          <span class="bi-icon">${icon}</span>
+          <span class="bi-title" title="${r.title}">${r.title}</span>
+          <span class="bi-status">${statusLabel}</span>
+        </div>`;
+    });
+    batchHtml += '</div>';
+
+    document.getElementById('batchResult').innerHTML = batchHtml;
+    document.getElementById('singleResult').innerHTML = '';
+    show('result-section');
+  }
+
+  // ── Progress ───────────────────────────────────────────────────────
+  let _progressTimer = null, _pct = 0;
+
+  const singleLabels = [
+    'Conectando ao YouTube…', 'Baixando áudio…',
+    'Convertendo para MP3…', 'Finalizando…'
+  ];
+
+  function animateProgress() {
+    _pct = 0;
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('progressPct').textContent = '0%';
+    document.getElementById('progressLabel').textContent = singleLabels[0];
+    _progressTimer = setInterval(() => {
+      const step = _pct < 30 ? 2.5 : _pct < 60 ? 1.5 : _pct < 85 ? 0.8 : 0.15;
+      _pct = Math.min(_pct + step, 90);
+      document.getElementById('progressBar').style.width = _pct + '%';
+      document.getElementById('progressPct').textContent = Math.floor(_pct) + '%';
+      document.getElementById('progressLabel').textContent =
+        singleLabels[Math.min(Math.floor(_pct / 25), singleLabels.length - 1)];
+    }, 200);
+  }
+
+  function animateProgressBatch(total) {
+    // Barra que só avança, desacelerando perto de 88% (nunca chega a 100% antes do servidor responder)
+    _pct = 0;
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('progressPct').textContent = '';
+    document.getElementById('progressLabel').textContent = `Convertendo ${total} faixa${total !== 1 ? 's' : ''}… isso pode demorar alguns minutos`;
+    _progressTimer = setInterval(() => {
+      const step = _pct < 40 ? 0.8 : _pct < 70 ? 0.4 : _pct < 85 ? 0.15 : 0.03;
+      _pct = Math.min(_pct + step, 88);
+      document.getElementById('progressBar').style.width = _pct + '%';
+    }, 200);
+  }
+
+  function stopProgress() {
+    clearInterval(_progressTimer);
+    document.getElementById('progressBar').style.width = '100%';
+    document.getElementById('progressPct').textContent = '100%';
+    document.getElementById('progressLabel').textContent = 'Pronto!';
+    setTimeout(() => hide('progress-section'), 600);
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────
+  function showError(msg) {
+    document.getElementById('singleResult').innerHTML =
+      `<div class="result-box err">✗ ${msg}</div>`;
+    document.getElementById('batchResult').innerHTML = '';
+    show('result-section');
+  }
+
+  function setFetchLoading(on) {
+    const btn = document.getElementById('fetchBtn');
+    btn.disabled = on;
+    btn.innerHTML = on ? '<span class="spin"></span>Buscando…' : 'Buscar';
+  }
+
+  function show(id) { document.getElementById(id).style.display = 'block'; }
+  function hide(id) { document.getElementById(id).style.display = 'none';  }
+
+  function hideAll() {
+    ['preview-section','playlist-section','save-section',
+     'progress-section','result-section'].forEach(hide);
+    document.getElementById('singleResult').innerHTML = '';
+    document.getElementById('batchResult').innerHTML  = '';
+  }
+
+  function resetAll() {
+    hideAll();
+    document.getElementById('urlInput').value = '';
+    document.getElementById('fileNameInput').value = '';
+    document.getElementById('outputPathInput').value = '';
+    _tracks = []; _selected = new Set(); _isPlaylist = false;
+  }
+
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') fetchInfo();
+  });
+</script>
+</body>
+</html>
